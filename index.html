@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>EXISTENCE v9.0 - LIFE & LEGACY</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;800&display=swap');
+        
+        :root {
+            --bg: #0a0a0f; --panel: #16161f; --accent: #00ffcc;
+            --blood: #b30000; --text: #f0f0f0; --gold: #ffd700;
+        }
+
+        body { margin: 0; background: var(--bg); color: var(--text); font-family: 'JetBrains Mono', monospace; display: flex; height: 100vh; overflow: hidden; }
+
+        /* --- UI ESTRUTURAL --- */
+        #sidebar { width: 350px; background: var(--panel); border-right: 2px solid #222; padding: 25px; display: flex; flex-direction: column; }
+        #age-display { font-size: 60px; font-weight: 800; color: var(--accent); line-height: 1; }
+        .stat-row { margin: 15px 0; }
+        .bar-bg { height: 10px; background: #111; border-radius: 5px; border: 1px solid #333; margin-top: 5px; overflow: hidden; }
+        .fill { height: 100%; transition: 0.8s cubic-bezier(0.2, 1, 0.3, 1); }
+
+        #main { flex: 1; display: flex; flex-direction: column; position: relative; }
+        #feed { flex: 1; padding: 30px; overflow-y: auto; display: flex; flex-direction: column-reverse; gap: 12px; }
+        .log { background: #1c1c28; padding: 15px; border-radius: 8px; border-left: 4px solid #444; animation: pop 0.3s ease; }
+        .log.event { border-left-color: var(--accent); background: #1a2525; }
+
+        /* --- CONTROLES --- */
+        #controls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 20px; background: #0c0c12; border-top: 1px solid #222; }
+        button { background: #222230; border: 1px solid #444; color: #fff; padding: 12px; cursor: pointer; font-family: inherit; font-size: 11px; border-radius: 4px; }
+        button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+        .btn-age { grid-column: span 4; background: var(--accent); color: #000; font-weight: 800; font-size: 22px; margin-bottom: 5px; }
+
+        /* --- TASK HUB (AMONG US STYLE) --- */
+        #work-hub { position: absolute; inset: 0; background: rgba(0,0,0,0.95); z-index: 2000; display: none; align-items: center; justify-content: center; }
+        .task-window { background: #213743; width: 450px; padding: 30px; border: 5px solid #000; text-align: center; }
+        .task-btn { padding: 15px; margin: 5px; background: #444; border: 2px solid #fff; color: #fff; cursor: pointer; display: inline-block; min-width: 60px; }
+
+        /* --- OVERLAYS --- */
+        .overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.9); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+        .modal { background: #16161f; padding: 30px; border: 2px solid var(--accent); width: 480px; max-height: 80vh; overflow-y: auto; }
+        .item-card { background: #222; padding: 12px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; border-radius: 4px; }
+        
+        #death-screen { position: absolute; inset: 0; background: #000; z-index: 9999; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+        .blood-rain { animation: drip 2s forwards; }
+
+        @keyframes pop { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        @keyframes drip { from { box-shadow: inset 0 0 0 transparent; } to { box-shadow: inset 0 0 100px #ff0000, inset 0 100vh 20px rgba(150,0,0,0.8); } }
+    </style>
+</head>
+<body>
+
+<div id="death-screen">
+    <div style="font-size: 100px;">💀</div>
+    <h1 style="font-size: 50px; color: var(--blood);">FALECIMENTO</h1>
+    <p id="death-text" style="color: #888; max-width: 400px;"></p>
+    <button onclick="location.reload()" style="background:var(--blood); border:none; padding:20px 50px; font-weight:800;">REENCARNAR</button>
+</div>
+
+<div id="work-hub">
+    <div class="task-window">
+        <h2 id="task-title">PROFISSÃO</h2>
+        <p id="task-desc">Complete a tarefa para receber!</p>
+        <div id="task-area"></div>
+    </div>
+</div>
+
+<div id="sidebar">
+    <div id="age-display">0</div>
+    <h2 id="p-name">...</h2>
+    <p id="p-status" style="color: var(--accent); font-size: 12px;">Solteiro(a)</p>
+    <p id="p-job" style="color: #555; font-size: 11px; margin-top: -10px;">Bebê</p>
+
+    <div class="stat-row">
+        <small>SAÚDE ❤️</small>
+        <div class="bar-bg"><div id="b-hea" class="fill" style="background: #ff4d4d;"></div></div>
+    </div>
+    <div class="stat-row">
+        <small>INTEL 🧠</small>
+        <div class="bar-bg"><div id="b-int" class="fill" style="background: #4d79ff;"></div></div>
+    </div>
+    <div class="stat-row">
+        <small>FELICIDADE 😊</small>
+        <div class="bar-bg"><div id="b-hap" class="fill" style="background: var(--gold);"></div></div>
+    </div>
+
+    <div style="margin-top: auto; padding: 15px; background: rgba(255,255,255,0.05);">
+        <small>PATRIMÔNIO</small>
+        <div id="p-money" style="font-size: 28px; font-weight: 800; color: #fff;">$ 0</div>
+    </div>
+</div>
+
+<div id="main">
+    <div id="feed"></div>
+    <div id="controls">
+        <button class="btn-age" onclick="sim.ageUp()">ENVELHECER</button>
+        <button onclick="sim.menu('jobs')">CARREIRAS</button>
+        <button onclick="sim.menu('market')">MARKET</button>
+        <button onclick="sim.menu('love')">AMOR</button>
+        <button onclick="sim.menu('health')">CLÍNICA</button>
+        <button onclick="sim.menu('study')">ESTUDOS</button>
+        <button onclick="sim.menu('assets')">BENS</button>
+        <button onclick="sim.menu('crime')">CRIME</button>
+    </div>
+</div>
+
+<div id="modal-layer"></div>
+
+<script>
+class UltimateSim {
+    constructor() {
+        this.data = {
+            age: 0, money: 1000, name: "", alive: true,
+            stats: { hea: 100, int: 50, hap: 60 },
+            job: null, partner: null, assets: []
+        };
+        this.init();
+    }
+
+    init() {
+        this.data.name = prompt("Qual o seu nome?", "Alex") || "User";
+        document.getElementById('p-name').innerText = this.data.name;
+        this.log("Seu primeiro sopro de vida. O destino está em branco.");
+        this.updateUI();
+    }
+
+    log(msg, event = false) {
+        const f = document.getElementById('feed');
+        const d = document.createElement('div');
+        d.className = `log ${event ? 'event' : ''}`;
+        d.innerHTML = `<small style="color:var(--accent)">[ANO ${this.data.age}]</small> ${msg}`;
+        f.prepend(d);
+    }
+
+    updateUI() {
+        document.getElementById('age-display').innerText = this.data.age;
+        document.getElementById('p-money').innerText = `$ ${this.data.money.toLocaleString()}`;
+        document.getElementById('p-job').innerText = this.data.job ? this.data.job.n : "DESEMPREGADO";
+        document.getElementById('p-status').innerText = this.data.partner ? `Em um relacionamento com ${this.data.partner}` : "Solteiro(a)";
+        
+        document.getElementById('b-hea').style.width = this.data.stats.hea + "%";
+        document.getElementById('b-int').style.width = this.data.stats.int + "%";
+        document.getElementById('b-hap').style.width = this.data.stats.hap + "%";
+        
+        if(this.data.stats.hea <= 0) this.die("Falência de órgãos.");
+    }
+
+    ageUp() {
+        if(!this.data.alive) return;
+        if(this.data.job) this.startTask();
+        else this.processYear();
+    }
+
+    processYear() {
+        this.data.age++;
+        
+        // Equilíbrio de Saúde: Perda mais lenta
+        if(this.data.age > 40) this.data.stats.hea -= 1;
+        if(this.data.age > 70) this.data.stats.hea -= 3;
+
+        // Gastos
+        if(this.data.age >= 18) this.data.money -= 4000;
+
+        this.randomEvents();
+        this.updateUI();
+    }
+
+    startTask() {
+        const hub = document.getElementById('work-hub');
+        const area = document.getElementById('task-area');
+        const title = document.getElementById('task-title');
+        hub.style.display = 'flex';
+        area.innerHTML = '';
+        title.innerText = this.data.job.n;
+
+        // Tasks Variadas por Profissão
+        if(this.data.job.n === "Lixeiro" || this.data.job.n === "Entregador") {
+            // Task: Coleta (Clique em 3 itens)
+            for(let i=0; i<3; i++) {
+                const b = document.createElement('button');
+                b.className = 'task-btn'; b.innerText = "🗑️";
+                b.onclick = () => { b.style.visibility = 'hidden'; this.checkTask(); };
+                area.appendChild(b);
+            }
+        } else if(this.data.job.n === "Hacker" || this.data.job.n === "Programador") {
+            // Task: Digitar Código
+            const code = Math.floor(1000 + Math.random()*9000);
+            area.innerHTML = `<p style="color:white">DIGITE: ${code}</p><input type="number" id="t-input" style="width:100px">`;
+            const btn = document.createElement('button'); btn.innerText = "ENTER";
+            btn.onclick = () => { if(document.getElementById('t-input').value == code) this.finishTask(); };
+            area.appendChild(btn);
+        } else {
+            // Task: Conexão (Among Us clássico)
+            const colors = ['#f00', '#00f', '#ff0'];
+            colors.forEach(c => {
+                const b = document.createElement('div');
+                b.style = `width:100%; height:30px; background:${c}; margin:5px; cursor:pointer; border:2px solid #000;`;
+                b.onclick = () => { b.style.opacity = '0.2'; b.style.pointerEvents = 'none'; this.checkTask(); };
+                area.appendChild(b);
+            });
+        }
+    }
+
+    checkTask() {
+        const visible = Array.from(document.querySelectorAll('.task-btn, div[style*="cursor:pointer"]')).filter(e => e.style.visibility !== 'hidden' && e.style.opacity !== '0.2');
+        if(visible.length === 0) this.finishTask();
+    }
+
+    finishTask() {
+        document.getElementById('work-hub').style.display = 'none';
+        this.data.money += this.data.job.p;
+        this.log(`Você trabalhou como ${this.data.job.n} e recebeu $${this.data.job.p.toLocaleString()}`);
+        this.processYear();
+    }
+
+    randomEvents() {
+        const age = this.data.age;
+        if(age === 6) this.log("Você entrou na escola primária. É hora de aprender.");
+        if(age === 18) this.log("Você agora é maior de idade. Boa sorte.");
+
+        const r = Math.random();
+        if(r < 0.4) {
+            const events = [
+                { t: "Um amigo te convidou para uma viagem de última hora.", c: [{n:"Ir ($2k)", r:()=> {this.data.money-=2000; this.data.stats.hap+=30;}}, {n:"Ficar", r:()=>this.data.stats.hap-=10}] },
+                { t: "Você encontrou uma carteira cheia de dólares.", c: [{n:"Ficar com ela", r:()=> {this.data.money+=3000; this.data.stats.hap-=20;}}, {n:"Devolver", r:()=> {this.data.stats.hap+=40; this.data.stats.int+=5;}}] },
+                { t: "Você está se sentindo muito sozinho ultimamente.", c: [{n:"Baixar App de Namoro", r:()=>this.menu('love')}, {n:"Ignorar", r:()=>this.data.stats.hap-=20}] }
+            ];
+            this.showDecision(events[Math.floor(Math.random()*events.length)]);
+        }
+    }
+
+    menu(type) {
+        const lay = document.getElementById('modal-layer');
+        let h = `<div class="overlay"><div class="modal"><h2>${type.toUpperCase()}</h2>`;
+
+        if(type === 'market') {
+            const items = [
+                {n:"Smartphone", p:1200, h:10}, {n:"PC Gamer", p:8000, h:25}, 
+                {n:"Carro Usado", p:15000, h:15}, {n:"Tesla Model S", p:95000, h:40},
+                {n:"Apartamento Centro", p:250000, h:50}, {n:"Mansão Cliffside", p:4500000, h:100},
+                {n:"Jato Privado", p:25000000, h:200}
+            ];
+            items.forEach(i => h += `<div class="item-card"><span>${i.n} ($${i.p.toLocaleString()})</span><button onclick="sim.buy('${i.n}', ${i.p}, ${i.h})">COMPRAR</button></div>`);
+        } else if(type === 'jobs') {
+            const jobs = [
+                {n:"Lixeiro", p:18000, r:0}, {n:"Entregador", p:24000, r:10},
+                {n:"Programador", p:95000, r:65}, {n:"Cientista", p:180000, r:90},
+                {n:"CEO", p:650000, r:98}, {n:"Hacker", p:1200000, r:99}
+            ];
+            jobs.forEach(j => h += `<div class="item-card"><span>${j.n} ($${j.p}/ano)</span><button onclick="sim.setJob('${j.n}', ${j.p}, ${j.r})">APLICAR</button></div>`);
+        } else if(type === 'love') {
+            const names = ["Larissa", "João", "Bia", "Caio", "Marta"];
+            const n = names[Math.floor(Math.random()*names.length)];
+            h += `<p>Você conheceu ${n}. Quer tentar um relacionamento?</p>`;
+            h += `<button class="choice" onclick="sim.setLove('${n}')">Sim, namorar!</button>`;
+        } else if(type === 'health') {
+            h += `<button class="choice" onclick="sim.heal(25, 3000)">Consulta Particular (-$3k)</button>`;
+            h += `<button class="choice" onclick="sim.heal(10, 0)">SUS (Grátis, demora +1 ano)</button>`;
+        } else if(type === 'study') {
+            h += `<button class="choice" onclick="sim.study(10, 4000)">Curso Técnico (-$4k)</button>`;
+            h += `<button class="choice" onclick="sim.study(35, 55000)">Faculdade Federal (-$55k)</button>`;
+        }
+
+        h += `<br><button onclick="sim.close()" style="width:100%">VOLTAR</button></div></div>`;
+        lay.innerHTML = h;
+    }
+
+    buy(n, p, h) {
+        if(this.data.money >= p) {
+            this.data.money -= p; this.data.stats.hap = Math.min(100, this.data.stats.hap + h);
+            this.data.assets.push(n); this.log(`Comprado: ${n}`);
+        } else alert("Saldo insuficiente.");
+        this.close();
+    }
+
+    setJob(n, p, r) {
+        if(this.data.stats.int >= r) { this.data.job = {n, p}; this.log(`Contratado como ${n}!`); }
+        else alert("Inteligência insuficiente.");
+        this.close();
+    }
+
+    setLove(n) {
+        this.data.partner = n; this.data.stats.hap += 40;
+        this.log(`Você agora está namorando ${n}!`); this.close();
+    }
+
+    heal(v, c) {
+        if(this.data.money >= c) {
+            this.data.money -= c; this.data.stats.hea = Math.min(100, this.data.stats.hea + v);
+            if(c === 0) this.data.age++;
+            this.log("Você cuidou da sua saúde.");
+        }
+        this.close();
+    }
+
+    study(v, c) {
+        if(this.data.money >= c) { this.data.money -= c; this.data.stats.int += v; this.log("Você estudou bastante."); }
+        this.close();
+    }
+
+    showDecision(ev) {
+        const lay = document.getElementById('modal-layer');
+        let h = `<div class="overlay"><div class="modal"><h3>DECISÃO</h3><p>${ev.t}</p>`;
+        ev.c.forEach((c, i) => h += `<button class="choice" onclick="sim.execDec(${i})">${c.n}</button>`);
+        h += `</div></div>`;
+        lay.innerHTML = h;
+        this.activeEv = ev;
+    }
+
+    execDec(i) { this.activeEv.c[i].r(); this.close(); }
+    close() { document.getElementById('modal-layer').innerHTML = ''; this.updateUI(); }
+
+    die(r) {
+        this.data.alive = false;
+        document.getElementById('death-screen').style.display = 'flex';
+        document.getElementById('death-screen').classList.add('blood-rain');
+        document.getElementById('death-text').innerText = `${this.data.name} partiu aos ${this.data.age} anos. Motivo: ${r}. Patrimonio Final: $${this.data.money.toLocaleString()}`;
+    }
+}
+
+const sim = new UltimateSim();
+</script>
+</body>
+</html>
